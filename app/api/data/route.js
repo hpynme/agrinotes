@@ -1,3 +1,3 @@
-import { load } from "../../../lib/hf";
+import { load, listImages } from "../../../lib/hf";
 export const dynamic = "force-dynamic";
-export async function GET() { const d = await load(); delete d.state; return Response.json(d); }
+export async function GET() { const [d, images] = await Promise.all([load(), listImages()]); return Response.json({ books: d.books, chapters: d.chapters, sections: d.sections, images }); }

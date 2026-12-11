@@ -5,8 +5,9 @@ const call = (m, b) => fetch(`${TG}/${m}`, { method: "POST", headers: { "Content
 const nat = a => [...a].sort((x, y) => x.name.localeCompare(y.name, "bn", { numeric: true }));
 const kb = rows => ({ inline_keyboard: rows });
 const btn = (t, d) => ({ text: t, callback_data: d });
-const home = [[btn("📚 বই সমূহ", "b")], [btn("➕ নতুন বই", "nb")]];
 const act = d => { const a = d.state.active; return typeof a === "string" ? { c: a, s: null } : (a || {}); };
+const path = d => { const A = act(d), c = d.chapters.find(x => x.id === A.c); if (!c) return ""; const b = d.books.find(x => x.id === c.bookId), s = A.s && d.sections.find(x => x.id === A.s); return `${b ? b.name + " › " : ""}${c.name}${s ? " › " + s.name : ""}`; };
+const homeRows = d => { const r = [[btn("📚 বই সমূহ", "b")], [btn("➕ নতুন বই", "nb")]]; if (path(d)) r.unshift([btn("📌 Active: " + path(d), "av")]); return r; };
 const send = (chat, text, markup, mid) => { const b = { chat_id: chat, text }; if (markup) b.reply_markup = markup; if (mid) b.message_id = mid; return call(mid ? "editMessageText" : "sendMessage", b); };
 
 async function view(d, chat, data, mid) {
@@ -15,11 +16,11 @@ async function view(d, chat, data, mid) {
   if (a === "b") {
     text = "📚 বই সমূহ"; rows = nat(d.books).map(b => [btn(b.name, "bk:" + b.id)]); rows.push([btn("➕ নতুন বই", "nb")], [btn("🏠 হোম", "h")]);
   } else if (a === "bk") {
-    const b = d.books.find(x => x.id === id); if (!b) return send(chat, "নেই", kb(home), mid);
+    const b = d.books.find(x => x.id === id); if (!b) return send(chat, "নেই", kb(homeRows(d)), mid);
     text = "📖 " + b.name; rows = nat(d.chapters.filter(c => c.bookId === id)).map(c => [btn("📄 " + c.name, "ch:" + c.id)]);
-    rows.push([btn("➕ নতুন অধ্যায়", "nc:" + id)], [btn("🗑 বই ডিলিট", "xb:" + id)], [btn("⬅️ বই", "b")]);
+    rows.push([btn("➕ নতুন অধ্যায়", "nc:" + id)], [btn("✏️ নাম বদলাও", "rb:" + id), btn("🗑 বই ডিলিট", "xb:" + id)], [btn("⬅️ বই", "b")]);
   } else if (a === "ch") {
-    const c = d.chapters.find(x => x.id === id); if (!c) return send(chat, "নেই", kb(home), mid);
+    const c = d.chapters.find(x => x.id === id); if (!c) return send(chat, "নেই", kb(homeRows(d)), mid);
     const imgs = (await listImages()).filter(i => i.chapterId === id), A = act(d);
     const secs = nat(d.sections.filter(s => s.chapterId === id));
     text = `📄 ${c.name}\n🖼 মোট ${imgs.length}টি ছবি`;
@@ -27,13 +28,22 @@ async function view(d, chat, data, mid) {
     rows = secs.map(s => [btn("🔖 " + s.name, "sc:" + s.id)]);
     rows.push([btn("➕ নতুন বিভাগ (ঐচ্ছিক)", "ns:" + id)]);
     if (site) rows.push([{ text: "🌐 ওয়েবসাইটে দেখো", url: `${site}/#/c/${id}` }]);
-    rows.push([btn("🗑 শেষ ছবি", "xi:" + id), btn("🗑 অধ্যায় ডিলিট", "xc:" + id)], [btn("⬅️ ফিরে", "bk:" + c.bookId)]);
+    rows.push([btn("✏️ নাম বদলাও", "rc:" + id), btn("🗑 শেষ ছবি", "xi:" + id)], [btn("🗑 অধ্যায় ডিলিট", "xc:" + id)], [btn("⬅️ ফিরে", "bk:" + c.bookId)]);
   } else if (a === "sc") {
-    const s = d.sections.find(x => x.id === id); if (!s) return send(chat, "নেই", kb(home), mid);
+    const s = d.sections.find(x => x.id === id); if (!s) return send(chat, "নেই", kb(homeRows(d)), mid);
     const c = d.chapters.find(x => x.id === s.chapterId) || {}, n = (await listImages()).filter(i => i.sectionId === id).length, on = act(d).s === id;
     text = `🔖 ${s.name}\n📄 ${c.name}\n🖼 ${n}টি ছবি${on ? "\n📤 এখন ছবি পাঠাও, এই বিভাগে জমা হবে" : ""}`;
-    rows = [[btn("🗑 শেষ ছবি", "xi:" + s.chapterId + ":" + id), btn("🗑 বিভাগ ডিলিট", "xs:" + id)], [btn("⬅️ ফিরে", "ch:" + s.chapterId)]];
-  } else { text = "🌾 AgriNotes"; rows = home; }
+    rows = [[btn("✏️ নাম বদলাও", "rs:" + id), btn("🗑 শেষ ছবি", "xi:" + s.chapterId + ":" + id)], [btn("🗑 বিভাগ ডিলিট", "xs:" + id)], [btn("⬅️ ফিরে", "ch:" + s.chapterId)]];
+  } else if (a === "av") {
+    const A = act(d), c = d.chapters.find(x => x.id === A.c);
+    if (!c) { text = "📌 কোনো Active নেই। বই খুলে অধ্যায় বেছে নাও।"; rows = homeRows(d); }
+    else {
+      text = `📌 Active: ${path(d)}\nএখন ছবি পাঠালে এখানেই জমা হবে।\nবদলাতে নিচে চাপো:`;
+      rows = [[btn(!A.s ? "✅ শুধু অধ্যায় (বিভাগ ছাড়া)" : "⬜ বিভাগ ছাড়া, শুধু অধ্যায়", "ac:" + c.id)]];
+      nat(d.sections.filter(x => x.chapterId === c.id)).forEach(x => rows.push([btn((A.s === x.id ? "✅ " : "🔖 ") + x.name, "sc:" + x.id)]));
+      rows.push([btn("📄 অধ্যায় খোলো", "ch:" + c.id), btn("🔄 অন্য অধ্যায়", "b")], [btn("🏠 হোম", "h")]);
+    }
+  } else { text = "🌾 AgriNotes" + (path(d) ? "\n📌 " + path(d) : ""); rows = homeRows(d); }
   return send(chat, text, kb(rows), mid);
 }
 
@@ -52,11 +62,12 @@ async function handle(u) {
     if (owner && String(from) !== owner) return;
     if (u.callback_query) {
       const q = u.callback_query, chat = q.message.chat.id, mid = q.message.message_id, [a, id, id2] = q.data.split(":");
-      const ask = (txt, tag, ph) => call("sendMessage", { chat_id: chat, text: txt + "\n(একসাথে অনেকগুলো দিতে চাইলে প্রতি লাইনে একটা করে লেখো)\n\n🔖 " + tag, reply_markup: { force_reply: true, input_field_placeholder: ph } });
+      const ask = (txt, tag, ph, multi = true) => call("sendMessage", { chat_id: chat, text: txt + (multi ? "\n(একসাথে অনেকগুলো দিতে চাইলে প্রতি লাইনে একটা করে লেখো)" : "") + "\n\n🔖 " + tag, reply_markup: { force_reply: true, input_field_placeholder: ph } });
       if (a === "nb") return ask("📖 বইয়ের নাম লেখো:", "nb:", "বইয়ের নাম");
       if (a === "nc") return ask("📄 অধ্যায়ের নাম লেখো:", "nc:" + id, "যেমন: 1 - অধ্যায় নাম");
       if (a === "ns") return ask("🔖 বিভাগের নাম লেখো:", "ns:" + id, "বিভাগের নাম");
-      if (a === "ac") { d.state.active = { c: id, s: null }; await save(d); return view(d, chat, "ch:" + id, mid); }
+      if (a === "rb" || a === "rc" || a === "rs") return ask("✏️ নতুন নাম লেখো:", a + ":" + id, "নতুন নাম", false);
+      if (a === "ac") { d.state.active = { c: id, s: null }; await save(d); return view(d, chat, "av", mid); }
       if (a === "as") { const s = d.sections.find(x => x.id === id); if (s) { d.state.active = { c: s.chapterId, s: id }; await save(d); } return view(d, chat, "sc:" + id, mid); }
       if (a === "xb" || a === "xc" || a === "xs") {
         const lab = { xb: "বই", xc: "অধ্যায়", xs: "বিভাগ" }[a];
@@ -86,7 +97,7 @@ async function handle(u) {
     const chat = m.chat.id;
     if (m.photo || m.document?.mime_type?.startsWith("image/")) {
       const A = act(d), ch = d.chapters.find(c => c.id === A.c);
-      if (!ch) { await send(chat, "আগে বই → অধ্যায় খুলে নাও, তারপর ছবি পাঠাও 👇", kb(home)); return; }
+      if (!ch) { await send(chat, "আগে বই → অধ্যায় খুলে নাও, তারপর ছবি পাঠাও 👇", kb(homeRows(d))); return; }
       const sec = A.s && d.sections.find(x => x.id === A.s && x.chapterId === ch.id);
       const fid = m.photo ? m.photo[m.photo.length - 1].file_id : m.document.file_id;
       const f = await call("getFile", { file_id: fid });
@@ -96,19 +107,29 @@ async function handle(u) {
       await call("setMessageReaction", { chat_id: chat, message_id: m.message_id, reaction: [{ type: "emoji", emoji: "👍" }] });
       return;
     }
-    const txt = (m.text || "").trim(), tag = (m.reply_to_message?.text || "").match(/🔖 (nb|nc|ns):(\w*)/);
+    const txt = (m.text || "").trim(), tag = (m.reply_to_message?.text || "").match(/🔖 (nb|nc|ns|rb|rc|rs):(\w*)/);
     if (tag && txt && !txt.startsWith("/")) {
       const [, t, pid] = tag, names = txt.split("\n").map(x => x.trim()).filter(Boolean);
+      if (t[0] === "r") {
+        const list = { rb: d.books, rc: d.chapters, rs: d.sections }[t], it = list.find(x => x.id === pid);
+        if (it) { it.name = names[0]; await save(d); }
+        return view(d, chat, { rb: "bk:", rc: "ch:", rs: "sc:" }[t] + pid);
+      }
+      let first = null;
       for (const name of names) {
-        const id = rid();
+        const id = rid(); first = first || id;
         if (t === "nb") d.books.push({ id, name });
         if (t === "nc") d.chapters.push({ id, bookId: pid, name });
         if (t === "ns") d.sections.push({ id, chapterId: pid, name });
       }
+      if (t === "nc") d.state.active = { c: first, s: null };
+      if (t === "ns") d.state.active = { c: pid, s: first };
       await save(d);
-      await call("sendMessage", { chat_id: chat, text: `✅ ${names.length}টি যোগ হয়েছে` });
-      return view(d, chat, t === "nb" ? "b" : t === "nc" ? "bk:" + pid : "ch:" + pid);
+      await call("sendMessage", { chat_id: chat, text: `✅ ${names.length}টি যোগ হয়েছে` + (t !== "nb" ? `\n📌 Active: ${path(d)}\nএখন ছবি পাঠাও।` : "") });
+      if (t === "nb") return view(d, chat, "bk:" + first);
+      return view(d, chat, names.length > 1 ? (t === "nc" ? "bk:" + pid : "ch:" + pid) : (t === "nc" ? "ch:" + first : "sc:" + first));
     }
+    if (txt.startsWith("/active")) { await view(d, chat, "av"); return; }
     await view(d, chat, "h");
   } catch (e) { const c = u.message?.chat?.id || u.callback_query?.message?.chat?.id; if (c) await call("sendMessage", { chat_id: c, text: "⚠️ " + String(e.message).slice(0, 300) }); }
 }

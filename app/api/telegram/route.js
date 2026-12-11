@@ -102,9 +102,12 @@ async function handle(u) {
       const fid = m.photo ? m.photo[m.photo.length - 1].file_id : m.document.file_id;
       const f = await call("getFile", { file_id: fid });
       const buf = Buffer.from(await (await fetch(`https://api.telegram.org/file/bot${process.env.TG_TOKEN}/${f.result.file_path}`)).arrayBuffer());
-      const path = `images/${ch.id}/${sec ? sec.id : "_"}/${String(m.message_id).padStart(10, "0")}-${rid()}.jpg`;
-      await save(null, [{ path, b64: buf.toString("base64") }]);
+      const fp = `images/${ch.id}/${sec ? sec.id : "_"}/${String(m.message_id).padStart(10, "0")}-${rid()}.jpg`;
+      await save(null, [{ path: fp, b64: buf.toString("base64") }]);
       await call("setMessageReaction", { chat_id: chat, message_id: m.message_id, reaction: [{ type: "emoji", emoji: "👍" }] });
+      if (m.media_group_id) await new Promise(r => setTimeout(r, 2500));
+      const list = (await listImages()).filter(i => i.chapterId === ch.id && i.sectionId === (sec ? sec.id : null));
+      if (list.length && list[list.length - 1].id === fp.split("/")[3]) await call("sendMessage", { chat_id: chat, text: `✅ ছবি জমা হয়েছে (এখন মোট ${list.length}টি)\n📌 ${path(d)}`, reply_markup: kb([[btn("📌 Active দেখো", "av")]]) });
       return;
     }
     const txt = (m.text || "").trim(), tag = (m.reply_to_message?.text || "").match(/🔖 (nb|nc|ns|rb|rc|rs):(\w*)/);

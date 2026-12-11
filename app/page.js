@@ -28,7 +28,7 @@ export default function Page() {
       {imgs.length ? imgs.map((i, n) => <div className="img" key={i.id}><img src={src(i.path)} loading="lazy" alt={i.caption || c.name} /><div className="cap"><span>{i.caption || `${n + 1}/${imgs.length}`}</span><button onClick={() => one(i, n + 1)}>ডাউনলোড</button></div></div>) : <div className="empty">এই Chapter-এ এখনো ছবি নেই। Telegram bot-এ ছবি পাঠাও।</div>}
     </>;
   } else {
-    const list = k === "u" ? d.chapters.filter(x => x.unitId === id) : k === "b" ? d.units.filter(x => x.bookId === id) : d.books;
+    const list = (k === "u" ? d.chapters.filter(x => x.unitId === id) : k === "b" ? d.units.filter(x => x.bookId === id) : [...d.books]).sort((x, y) => x.name.localeCompare(y.name, "bn", { numeric: true }));
     const nx = k === "u" ? "c" : k === "b" ? "u" : "b";
     const cur = k === "u" ? d.units.find(x => x.id === id) : k === "b" ? d.books.find(x => x.id === id) : null;
     if (k === "u" && cur) { const b = d.books.find(x => x.id === cur.bookId); crumb = <div className="crumb"><a onClick={() => go("")}>বই</a> / <a onClick={() => go("b/" + b.id)}>{b.name}</a></div>; }

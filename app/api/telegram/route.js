@@ -30,18 +30,23 @@ async function view(d, chat, data, mid) {
   } else { text = "🌾 AgriNotes"; rows = home; }
   return send(chat, text, kb(rows), mid);
 }
-const send = (chat, text, markup, mid) => mid ? call("editMessageText", { chat_id: chat, message_id: mid, text, reply_markup: markup }) : call("sendMessage", { chat_id: chat, text, reply_markup: markup });
+const send = (chat, text, markup, mid) => { const b = { chat_id: chat, text }; if (markup) b.reply_markup = markup; if (mid) b.message_id = mid; return call(mid ? "editMessageText" : "sendMessage", b); };
 
 export async function POST(req) {
   const u = await req.json();
+  if (u.callback_query) await call("answerCallbackQuery", { callback_query_id: u.callback_query.id });
+  await handle(u);
+  return Response.json({ ok: true });
+}
+
+async function handle(u) {
   try {
     const d = await load(); d.state = d.state || {};
     const owner = process.env.OWNER_ID;
     const from = u.message?.from?.id || u.callback_query?.from?.id;
-    if (owner && String(from) !== owner) return Response.json({ ok: true });
+    if (owner && String(from) !== owner) return;
     if (u.callback_query) {
       const q = u.callback_query, chat = q.message.chat.id, mid = q.message.message_id, data = q.data;
-      await call("answerCallbackQuery", { callback_query_id: q.id });
       const [a, id] = data.split(":");
       if (a === "nb") { d.state.wait = { t: "book" }; await save(d); return send(chat, "📖 বইয়ের নাম লেখো:", null); }
       if (a === "nu") { d.state.wait = { t: "unit", p: id }; await save(d); return send(chat, "📂 Unit এর নাম লেখো:", null); }
@@ -68,11 +73,11 @@ export async function POST(req) {
       }
       return view(d, chat, data, mid);
     }
-    const m = u.message; if (!m) return Response.json({ ok: true });
+    const m = u.message; if (!m) return;
     const chat = m.chat.id;
     if (m.photo || m.document?.mime_type?.startsWith("image/")) {
       const cid = d.state.active, ch = d.chapters.find(c => c.id === cid);
-      if (!ch) { await send(chat, "আগে একটা Chapter Active করো 👇", kb(home)); return Response.json({ ok: true }); }
+      if (!ch) { await send(chat, "আগে একটা Chapter Active করো 👇", kb(home)); return; }
       const fid = m.photo ? m.photo[m.photo.length - 1].file_id : m.document.file_id;
       const f = await call("getFile", { file_id: fid });
       const buf = Buffer.from(await (await fetch(`https://api.telegram.org/file/bot${process.env.TG_TOKEN}/${f.result.file_path}`)).arrayBuffer());
@@ -81,7 +86,7 @@ export async function POST(req) {
       await save(d, [{ path, b64: buf.toString("base64") }]);
       const n = d.images.filter(i => i.chapterId === cid).length;
       await call("sendMessage", { chat_id: chat, text: `✅ আপলোড হয়েছে → ${ch.name} (${n}টি)`, reply_markup: kb([[btn("📄 Chapter", "ch:" + cid)]]) });
-      return Response.json({ ok: true });
+      return;
     }
     const txt = (m.text || "").trim(), w = d.state.wait;
     if (w && txt && !txt.startsWith("/")) {
@@ -96,5 +101,5 @@ export async function POST(req) {
     d.state.wait = null;
     await view(d, chat, "h");
   } catch (e) { const c = u.message?.chat?.id || u.callback_query?.message?.chat?.id; if (c) await call("sendMessage", { chat_id: c, text: "⚠️ " + String(e.message).slice(0, 300) }); }
-  return Response.json({ ok: true });
+  return;
 }

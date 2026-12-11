@@ -50,10 +50,7 @@ async function handle(u) {
     if (u.callback_query) {
       const q = u.callback_query, chat = q.message.chat.id, mid = q.message.message_id, data = q.data;
       const [a, id] = data.split(":");
-      const ask = (txt, tag, ph) => call("sendMessage", { chat_id: chat, text: txt + "
-(একসাথে অনেকগুলো দিতে চাইলে প্রতি লাইনে একটা করে লেখো)
-
-🔖 " + tag, reply_markup: { force_reply: true, input_field_placeholder: ph } });
+      const ask = (txt, tag, ph) => call("sendMessage", { chat_id: chat, text: txt + "\n(একসাথে অনেকগুলো দিতে চাইলে প্রতি লাইনে একটা করে লেখো)\n\n🔖 " + tag, reply_markup: { force_reply: true, input_field_placeholder: ph } });
       if (a === "nb") return ask("📖 বইয়ের নাম লেখো:", "nb:", "বইয়ের নাম");
       if (a === "nu") return ask("📂 Unit এর নাম লেখো:", "nu:" + id, "যেমন: 1 - Unit নাম");
       if (a === "nc") return ask("📄 Chapter এর নাম লেখো:", "nc:" + id, "যেমন: 1 - অধ্যায় নাম");

@@ -54,3 +54,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lb input[type=range]{flex:1;accent-color:#9fc9a9;min-width:60px}
 @keyframes fade{from{opacity:0}}
 .lb{--ease:cubic-bezier(.22,1,.36,1)}
+.bar{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:6px;height:56px;margin:-26px -16px 8px;padding:0 8px;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:box-shadow .3s}
+.bar.sh{box-shadow:0 1px 0 var(--line)}
+.bar .bt{flex:1;min-width:0;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s var(--ease)}.bar .bt.show{opacity:1;transform:none}
+.ib2{width:44px;height:44px;border:0;background:none;border-radius:50%;display:grid;place-items:center;color:var(--ink);transition:background .2s,transform .15s var(--ease)}.ib2:hover{background:var(--line)}.ib2:active{transform:scale(.88)}.ib2.on{color:var(--acc)}
+.pill{position:fixed;left:50%;bottom:18px;translate:-50% 0;z-index:30;background:var(--ink);color:var(--bg);font:600 13px sans-serif;padding:7px 14px;border-radius:30px;opacity:.85;animation:fade .3s both}
+.fab{position:fixed;right:14px;bottom:16px;z-index:30;width:46px;height:46px;border-radius:50%;border:0;background:var(--card);color:var(--ink);display:grid;place-items:center;box-shadow:0 6px 20px #0003,inset 0 0 0 1px var(--line);animation:fade .3s both}
+.pages{max-width:760px;margin:0 auto}
+.dr .hd{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px 6px;font-weight:700;font-size:18px}
+.di{flex-direction:row;align-items:center;gap:12px}.di svg{flex:none;opacity:.75}.di.on svg{opacity:1}.di .t{display:flex;flex-direction:column;align-items:flex-start;min-width:0;flex:1}.di .t span{line-height:1.4}
+.th{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:4px 6px 12px}.th button{border:2px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 0 6px;font:12px sans-serif;color:var(--ink)}.th button i{display:block;width:26px;height:26px;border-radius:50%;margin:0 auto 6px;border:1px solid #0003}.th button.on{border-color:var(--acc)}
+.lb button{display:grid;place-items:center;padding:0 14px}.lb .top button{width:44px;padding:0}
+@media print{.bar,.pill,.fab,.dr,.bd{display:none!important}}

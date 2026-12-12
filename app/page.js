@@ -47,7 +47,7 @@ function Lightbox({ imgs, i, go, close, marked, mark }) {
   return <div className="lb">
     <div className="top"><b>{i + 1} / {imgs.length}</b><span style={{ display: "flex", gap: 8 }}><button onClick={() => setZ(Math.max(1, z - .75))}>−</button><button onClick={() => setZ(Math.min(5, z + .75))}>+</button><button onClick={() => mark(imgs[i].id)}>{marked(imgs[i].id) ? "★" : "☆"}</button><button onClick={() => dl(imgs[i].path, `${i + 1}.jpg`)}>⬇</button><button onClick={close}>✕</button></span></div>
     <div className="trk" ref={trk} onScroll={onScroll} style={{ overflowX: z > 1 ? "hidden" : "auto" }}>
-      {imgs.map((m, n) => <div className="sl" key={m.id} style={{ overflow: n === i && z > 1 ? "auto" : "hidden" }}>{Math.abs(n - i) <= 1 && <img src={src(m.path)} alt="" draggable={false} onClick={n === i ? tap : undefined} className={n === i && z > 1 ? "z" : ""} style={n === i && z > 1 ? { width: z * 100 + "%" } : null} />}</div>)}
+      {imgs.map((m, n) => <div className="sl" key={m.id} style={n === i && z > 1 ? { overflow: "auto", overscrollBehavior: "contain" } : { overflow: "hidden" }}>{Math.abs(n - i) <= 1 && <img src={src(m.path)} alt="" draggable={false} onClick={n === i ? tap : undefined} className={n === i && z > 1 ? "z" : ""} style={n === i && z > 1 ? { width: z * 100 + "%" } : null} />}</div>)}
     </div>
     <div className="bot"><button disabled={i === 0} onClick={() => to(i - 1, true)}>← আগে</button><input type="range" min={0} max={imgs.length - 1} value={i} onChange={e => to(+e.target.value, false)} aria-label="পৃষ্ঠা" /><button disabled={i === imgs.length - 1} onClick={() => to(i + 1, true)}>পরে →</button></div>
   </div>;
@@ -64,6 +64,7 @@ export default function Page() {
     f(); addEventListener("hashchange", f); addEventListener("scroll", sc, { passive: true });
     return () => { removeEventListener("hashchange", f); removeEventListener("scroll", sc); };
   }, []);
+  const [k, id, zq] = h.split("/");
   const toggleBm = key => { const n = bm.includes(key) ? bm.filter(x => x !== key) : [...bm, key]; setBm(n); lset("bm", n); };
   const savePos = (c, n) => { const o = { ...pos, [c]: n }; setPos(o); lset("pos", o); };
   useEffect(() => { if (k === "c" && id) { setLast(id); lset("last", id); } }, [k, id]);
@@ -71,10 +72,9 @@ export default function Page() {
   useEffect(() => { const e = ev => { if (ev.key === "/" && !/INPUT|TEXTAREA/.test(ev.target.tagName)) { ev.preventDefault(); setDr(true); } }; addEventListener("keydown", e); return () => removeEventListener("keydown", e); }, []);
   const cycle = () => { const n = TH[(TH.findIndex(x => x[0] === th) + 1) % TH.length][0]; setTh(n); document.documentElement.dataset.theme = n; localStorage.setItem("th", n); };
   const go = x => { location.hash = "/" + x; };
-  const [k, id, zq] = h.split("/");
   const lb = k === "c" && zq && zq[0] === "z" ? +zq.slice(1) : null;
   const ld = el => el && el.complete && el.classList.add("ld");
-  let body, parent = null, hero = null;
+  let body, parent = null, hero = null, lbEl = null;
   if (!d) body = <div>{[0, 1, 2].map(n => <div className="sk" key={n} />)}</div>;
   else if (k === "c") {
     const c = d.chapters.find(x => x.id === id), b = c && d.books.find(x => x.id === c.bookId);
@@ -85,6 +85,7 @@ export default function Page() {
     const sib = d.chapters.filter(x => x.bookId === c?.bookId).sort(cmp), si = sib.findIndex(x => x.id === id), share = () => { const u = location.origin + "/#/c/" + id; navigator.share ? navigator.share({ url: u, title: c.name }).catch(() => {}) : navigator.clipboard?.writeText(u); };
     const openAt = n => { opened.current = true; location.hash = `/c/${id}/z${n}`; };
     const closeLb = () => { if (opened.current) { opened.current = false; history.back(); } else location.replace("#/c/" + id); };
+    lbEl = lb !== null && flat[lb] && <Lightbox imgs={flat} i={lb} go={n => { savePos(id, n); location.replace(`#/c/${id}/z${n}`); }} close={closeLb} marked={m => bm.includes(`i:${m}:${id}`)} mark={m => toggleBm(`i:${m}:${id}`)} />;
     const zip = async () => { setBusy(true); const Z = (await import("jszip")).default, z = new Z();
       for (const g of groups) for (let i = 0; i < g.imgs.length; i++) z.file(`${g.f}${i + 1}.jpg`, await (await fetch(src(g.imgs[i].path))).blob());
       const a = document.createElement("a"); a.href = URL.createObjectURL(await z.generateAsync({ type: "blob" })); a.download = (c?.name || "chapter") + ".zip"; a.click(); setBusy(false); };
@@ -92,7 +93,6 @@ export default function Page() {
     body = !c ? <div className="empty">পাওয়া যায়নি</div> : <>
       {groups.filter(g => g.t).length > 0 && <div className="chips">{groups.filter(g => g.t).map((g, n) => <button key={n} onClick={() => document.getElementById("sec" + g.sid)?.scrollIntoView({ behavior: "smooth" })}>🔖 {g.t}</button>)}</div>}
       {groups.length ? groups.map((g, gi) => { const base = off; off += g.imgs.length; return <section key={gi} id={"sec" + (g.sid || "x")}>{g.t && <h2 className="sec">{g.t}</h2>}<div className={grid ? "grid" : ""}>{g.imgs.map((i, n) => <div className="sheet" key={i.id} style={{ animationDelay: Math.min(n, 8) * 60 + "ms" }}><b>{n + 1}</b><img ref={ld} onLoad={e => e.currentTarget.classList.add("ld")} onClick={() => openAt(base + n)} src={src(i.path)} loading="lazy" alt={`${c.name} ${n + 1}`} /></div>)}</div></section>; }) : <div className="empty">এই অধ্যায়ে এখনো ছবি নেই।<br />Telegram bot-এ ছবি পাঠাও।</div>}
-      {lb !== null && flat[lb] && <Lightbox imgs={flat} i={lb} go={n => { savePos(id, n); location.replace(`#/c/${id}/z${n}`); }} close={closeLb} marked={m => bm.includes(`i:${m}:${id}`)} mark={m => toggleBm(`i:${m}:${id}`)} />}
       <div className="nav2">{si > 0 && <button onClick={() => go("c/" + sib[si - 1].id)}>← {sib[si - 1].name}</button>}{si >= 0 && si < sib.length - 1 && <button onClick={() => go("c/" + sib[si + 1].id)}>{sib[si + 1].name} →</button>}</div>
       <div className="dock" style={{ bottom: 78 }}><button className="p" disabled={busy || !all.length} onClick={zip}>{busy ? "…" : "⬇ ZIP"}</button><button onClick={() => print()}>PDF</button><button onClick={() => setGrid(!grid)}>{grid ? "▤" : "▦"}</button><button onClick={share}>🔗</button></div>
     </>;
@@ -109,5 +109,5 @@ export default function Page() {
       : <div className="shelf">{list.map((x, i) => <button className="cover" key={x.id} style={{ background: `linear-gradient(135deg,${hue(x.id)},${hue(x.id)}dd)`, animationDelay: Math.min(i, 12) * 60 + "ms" }} onClick={() => go("b/" + x.id)}><em>{n(x)}</em><strong>{x.name}</strong></button>)}</div>}</>;
   }
   return <><div className="pb" style={{ width: pg + "%" }} /><div className="w">{hero}<div className="page" key={k + "/" + id}>{body}</div></div>
-    {dr && d && <Drawer d={d} k={k} id={id} go={go} close={() => setDr(false)} bm={bm} last={last} />}<div className="dock"><button onClick={() => setDr(true)} aria-label="মেনু">☰</button>{parent !== null && <button onClick={() => go(parent)}>← পিছনে</button>}<button onClick={() => go("")}>🏠</button><button onClick={cycle} aria-label="Theme"><span className="dot" style={{ background: TH.find(x => x[0] === th)[2] }} /></button>{top && <button onClick={() => scrollTo({ top: 0, behavior: "smooth" })}>↑</button>}</div></>;
+    {lbEl}{dr && d && <Drawer d={d} k={k} id={id} go={go} close={() => setDr(false)} bm={bm} last={last} />}<div className="dock"><button onClick={() => setDr(true)} aria-label="মেনু">☰</button>{parent !== null && <button onClick={() => go(parent)}>← পিছনে</button>}<button onClick={() => go("")}>🏠</button><button onClick={cycle} aria-label="Theme"><span className="dot" style={{ background: TH.find(x => x[0] === th)[2] }} /></button>{top && <button onClick={() => scrollTo({ top: 0, behavior: "smooth" })}>↑</button>}</div></>;
 }

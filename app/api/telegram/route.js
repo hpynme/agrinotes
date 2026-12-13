@@ -1,8 +1,9 @@
 import { load, save, listImages, rid } from "../../../lib/hf";
 import { hook } from "../../../lib/auth";
+import { AsyncLocalStorage } from "async_hooks";
+const als = new AsyncLocalStorage(), tk = () => als.getStore()?.token;
 export const maxDuration = 60;
-let TOKEN = process.env.TG_TOKEN;
-const call = (m, b) => fetch(`https://api.telegram.org/bot${TOKEN}/${m}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(r => r.json()).catch(() => ({}));
+const call = (m, b) => fetch(`https://api.telegram.org/bot${tk()}/${m}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b) }).then(r => r.json()).catch(() => ({}));
 const nk = s => { const m = s.replace(/[০-৯]/g, c => "০১২৩৪৫৬৭৮৯".indexOf(c)).match(/^\s*(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : Infinity; };
 const cmp = (x, y) => (nk(x.name) - nk(y.name)) || x.name.localeCompare(y.name, "bn", { numeric: true });
 const nat = a => [...a].sort(cmp);
@@ -52,11 +53,16 @@ async function view(d, chat, data, mid) {
 
 export async function POST(req) {
   if (req.headers.get("x-telegram-bot-api-secret-token") !== hook()) return new Response("no", { status: 401 });
-  const u = await req.json(), d = await load(); d.state = d.state || {}; TOKEN = d.cfg?.tgToken || process.env.TG_TOKEN;
-  if (u.callback_query) await call("answerCallbackQuery", { callback_query_id: u.callback_query.id });
-  else if (u.message) await call("sendChatAction", { chat_id: u.message.chat.id, action: (u.message.photo || u.message.document) ? "upload_photo" : "typing" });
-  await handle(u, d);
-  return Response.json({ ok: true });
+  const bid = new URL(req.url).searchParams.get("b") || "main";
+  const u = await req.json(), d = await load(); d.state = d.state || {};
+  const token = bid === "main" ? (d.cfg?.tgToken || process.env.TG_TOKEN) : d.cfg?.bots?.find(b => b.id === bid)?.token;
+  if (!token) return new Response("no bot", { status: 404 });
+  return als.run({ token }, async () => {
+    if (u.callback_query) await call("answerCallbackQuery", { callback_query_id: u.callback_query.id });
+    else if (u.message) await call("sendChatAction", { chat_id: u.message.chat.id, action: (u.message.photo || u.message.document) ? "upload_photo" : "typing" });
+    await handle(u, d);
+    return Response.json({ ok: true });
+  });
 }
 
 async function handle(u, d) {
@@ -104,7 +110,7 @@ async function handle(u, d) {
       const sec = A.s && d.sections.find(x => x.id === A.s && x.chapterId === ch.id);
       const fid = m.photo ? m.photo[m.photo.length - 1].file_id : m.document.file_id;
       const f = await call("getFile", { file_id: fid });
-      const buf = Buffer.from(await (await fetch(`https://api.telegram.org/file/bot${TOKEN}/${f.result.file_path}`)).arrayBuffer());
+      const buf = Buffer.from(await (await fetch(`https://api.telegram.org/file/bot${tk()}/${f.result.file_path}`)).arrayBuffer());
       const fp = `images/${ch.id}/${sec ? sec.id : "_"}/${String(m.message_id).padStart(10, "0")}-${rid()}.jpg`;
       await save(null, [{ path: fp, b64: buf.toString("base64") }]);
       await call("setMessageReaction", { chat_id: chat, message_id: m.message_id, reaction: [{ type: "emoji", emoji: "👍" }] });

@@ -12,7 +12,7 @@ const src = p => "/api/img?p=" + encodeURIComponent(p);
 export default function Admin() {
   const [auth, setAuth] = useState(null), [pw, setPw] = useState(""), [err, setErr] = useState(""), [tab, setTab] = useState("up"), [d, setD] = useState(null);
   const [bk, setBk] = useState(""), [ch, setCh] = useState(""), [sc, setSc] = useState(""), [quick, setQuick] = useState(null), [qn, setQn] = useState("");
-  const [files, setFiles] = useState([]), [busy, setBusy] = useState(false), [ov, setOv] = useState(false), [add, setAdd] = useState(null), [addTx, setAddTx] = useState(""), [view, setView] = useState(""), [bot, setBot] = useState(null), [tok, setTok] = useState(""), [bm, setBm] = useState(""), fi = useRef(null);
+  const [files, setFiles] = useState([]), [busy, setBusy] = useState(false), [ov, setOv] = useState(false), [add, setAdd] = useState(null), [addTx, setAddTx] = useState(""), [view, setView] = useState(""), [bot, setBot] = useState(null), [tok, setTok] = useState(""), [bm, setBm] = useState(""), fi = useRef(null), [nt, setNt] = useState("");
   const reload = () => fetch("/api/data", { cache: "no-store" }).then(r => r.json()).then(setD);
   useEffect(() => { api("/api/admin/act", null, "GET").then(j => { setAuth(!!j.ok); if (j.ok) reload(); }); }, []);
   useEffect(() => { if (auth && tab === "bot") api("/api/admin/bot", null, "GET").then(setBot); }, [auth, tab]);
@@ -43,8 +43,11 @@ export default function Admin() {
   const del = (type, x, note) => { if (confirm(`"${x.name}" মুছবে? ${note}`)) act({ op: "delete", type, id: x.id }); };
   const cnt = id => d.images.filter(i => i.chapterId === id).length;
   const submitAdd = async () => { if (!addTx.trim()) return; await act({ op: "add", type: add.type, parent: add.parent, names: addTx }); setAdd(null); setAddTx(""); };
-  const saveTok = async () => { setBm("…"); const j = await api("/api/admin/bot", { action: "token", token: tok }); setBm(j.ok ? "Token আপডেট হয়েছে, bot চালু" : (j.error || "ব্যর্থ")); if (j.ok) { setTok(""); api("/api/admin/bot", null, "GET").then(setBot); } };
-  const syncHook = async () => { setBm("…"); const j = await api("/api/admin/bot", { action: "sync" }); setBm(j.ok ? "Webhook ঠিক করা হয়েছে" : (j.error || "ব্যর্থ")); api("/api/admin/bot", null, "GET").then(setBot); };
+  const refBots = () => api("/api/admin/bot", null, "GET").then(setBot);
+  const saveTok = async () => { setBm("…"); const j = await api("/api/admin/bot", { action: "token", token: tok }); setBm(j.ok ? "মূল বটের token আপডেট হয়েছে" : (j.error || "ব্যর্থ")); if (j.ok) { setTok(""); refBots(); } };
+  const addBot = async () => { setBm("…"); const j = await api("/api/admin/bot", { action: "add", token: nt }); setBm(j.ok ? "নতুন বট যোগ হয়েছে ও চালু" : (j.error || "ব্যর্থ")); if (j.ok) { setNt(""); refBots(); } };
+  const rmBot = async b => { if (!confirm(`@${b.username || b.id} বটটা সরাবে?`)) return; await api("/api/admin/bot", { action: "remove", id: b.id }); refBots(); };
+  const syncHook = async () => { setBm("…"); const j = await api("/api/admin/bot", { action: "sync" }); setBm(j.ok ? "সব Webhook ঠিক করা হয়েছে" : (j.error || "ব্যর্থ")); refBots(); };
   const Add = ({ type, parent, label }) => add && add.type === type && add.parent === parent ? <div style={{ margin: "8px 0" }}><textarea rows={3} autoFocus placeholder={"প্রতি লাইনে একটা নাম\n3 - মরিচ\n6 - বেগুন"} value={addTx} onChange={e => setAddTx(e.target.value)} /><div className="row"><button className="btn" onClick={submitAdd}>যোগ করো</button><button className="gh" onClick={() => setAdd(null)}>বাদ</button></div></div> : <button className="gh" onClick={() => { setAdd({ type, parent }); setAddTx(""); }}>+ {label}</button>;
   return <div className="ah"><div className="in">
     <div className="top"><h1>ahad</h1><button className="gh" onClick={async () => { await api("/api/admin/login", null, "DELETE"); setAuth(false); }}>বের হও</button></div>
@@ -73,8 +76,9 @@ export default function Admin() {
         </div>)}
         <div style={{ marginTop: 10 }}><Add type="chapter" parent={b.id} label="অধ্যায়" /></div></div>)}
     </> : <>
-      <div className="cd"><h2 style={{ marginTop: 0 }}>বট</h2>{!bot ? <p className="msg">লোড হচ্ছে…</p> : <><div className="it"><span className="n">নাম</span><b>{bot.username ? "@" + bot.username : "Token কাজ করছে না"}</b></div><div className="it"><span className="n">Token কোথা থেকে</span><small>{bot.source}</small></div><div className="it"><span className="n">Webhook</span><small>{bot.webhook ? "চালু" : "বন্ধ"}</small></div>{bot.lastError && <p className="msg err">শেষ error: {bot.lastError}</p>}<div className="row" style={{ marginTop: 12 }}><button className="gh" onClick={syncHook}>Webhook ঠিক করো</button></div></>}</div>
-      <div className="cd"><h2 style={{ marginTop: 0 }}>নতুন Token</h2><input type="password" placeholder="BotFather থেকে পাওয়া token" value={tok} onChange={e => setTok(e.target.value)} autoComplete="off" /><button className="btn" disabled={!tok.trim()} onClick={saveTok}>Token সেভ করো</button>{bm && <p className="msg">{bm}</p>}</div>
+      <div className="cd"><h2 style={{ marginTop: 0 }}>বট সমূহ</h2>{!bot ? <p className="msg">লোড হচ্ছে…</p> : <>{(bot.bots || []).map(b => <div className="it" key={b.id}><span className="n"><b>{b.username ? "@" + b.username : "Token কাজ করছে না"}</b>{b.main && <small> · মূল</small>}</span><small className={b.webhook ? "" : "err"}>{b.webhook ? "চালু" : "বন্ধ"}</small>{!b.main && <button className="gh rd" onClick={() => rmBot(b)}>সরাও</button>}</div>)}{(bot.bots || []).filter(b => b.lastError).map(b => <p className="msg err" key={b.id}>@{b.username}: {b.lastError}</p>)}<div className="row" style={{ marginTop: 12 }}><button className="gh" onClick={syncHook}>সব Webhook ঠিক করো</button></div></>}{bm && <p className="msg">{bm}</p>}</div>
+      <div className="cd"><h2 style={{ marginTop: 0 }}>নতুন বট যোগ করো</h2><input type="password" placeholder="BotFather থেকে পাওয়া token" value={nt} onChange={e => setNt(e.target.value)} autoComplete="off" /><button className="btn" disabled={!nt.trim()} onClick={addBot}>বট যোগ করো</button></div>
+      <div className="cd"><h2 style={{ marginTop: 0 }}>মূল বটের token বদলাও</h2><input type="password" placeholder="নতুন token" value={tok} onChange={e => setTok(e.target.value)} autoComplete="off" /><button className="btn" disabled={!tok.trim()} onClick={saveTok}>সেভ করো</button></div>
     </>}
   </div></div>;
 }

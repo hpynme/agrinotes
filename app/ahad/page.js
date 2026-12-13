@@ -1,0 +1,80 @@
+"use client";
+import "./ahad.css";
+import { useEffect, useRef, useState } from "react";
+const nk = s => { const m = s.replace(/[০-৯]/g, c => "০১২৩৪৫৬৭৮৯".indexOf(c)).match(/^\s*(\d+(?:\.\d+)?)/); return m ? parseFloat(m[1]) : Infinity; };
+const cmp = (x, y) => (nk(x.name) - nk(y.name)) || x.name.localeCompare(y.name, "bn", { numeric: true });
+const api = async (url, body, method = "POST") => { try { const r = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined }); const j = await r.json().catch(() => ({})); return { ...j, ok: r.ok && j.ok !== false, status: r.status }; } catch (e) { return { ok: false, error: "নেটওয়ার্ক সমস্যা" }; } };
+const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+const sz = n => n > 1e6 ? (n / 1e6).toFixed(1) + " MB" : Math.ceil(n / 1e3) + " KB";
+const put = (href, headers, file, onp) => new Promise((res, rej) => { const x = new XMLHttpRequest(); x.open("PUT", href); Object.entries(headers || {}).forEach(([k, v]) => { try { x.setRequestHeader(k, v); } catch {} }); x.upload.onprogress = e => e.lengthComputable && onp(e.loaded / e.total); x.onload = () => x.status < 300 ? res() : rej(new Error("PUT " + x.status)); x.onerror = () => rej(new Error("net")); x.send(file); });
+const src = p => "/api/img?p=" + encodeURIComponent(p);
+
+export default function Admin() {
+  const [auth, setAuth] = useState(null), [pw, setPw] = useState(""), [err, setErr] = useState(""), [tab, setTab] = useState("up"), [d, setD] = useState(null);
+  const [bk, setBk] = useState(""), [ch, setCh] = useState(""), [sc, setSc] = useState(""), [quick, setQuick] = useState(null), [qn, setQn] = useState("");
+  const [files, setFiles] = useState([]), [busy, setBusy] = useState(false), [ov, setOv] = useState(false), [add, setAdd] = useState(null), [addTx, setAddTx] = useState(""), [view, setView] = useState(""), [bot, setBot] = useState(null), [tok, setTok] = useState(""), [bm, setBm] = useState(""), fi = useRef(null);
+  const reload = () => fetch("/api/data", { cache: "no-store" }).then(r => r.json()).then(setD);
+  useEffect(() => { api("/api/admin/act", null, "GET").then(j => { setAuth(!!j.ok); if (j.ok) reload(); }); }, []);
+  useEffect(() => { if (auth && tab === "bot") api("/api/admin/bot", null, "GET").then(setBot); }, [auth, tab]);
+  const login = async () => { setErr(""); const j = await api("/api/admin/login", { password: pw }); if (j.ok) { setAuth(true); setPw(""); reload(); } else setErr("পাসওয়ার্ড ঠিক নয়"); };
+  const act = async b => { const j = await api("/api/admin/act", b); if (j.status === 401) setAuth(false); else if (!j.ok) alert(j.error || "ব্যর্থ হয়েছে"); await reload(); return j; };
+  if (auth === null) return <div className="ah" />;
+  if (!auth) return <div className="ah"><div className="login"><div className="cd"><h1 style={{ marginBottom: 18 }}>ahad</h1><input type="password" inputMode="numeric" autoFocus placeholder="পাসওয়ার্ড" value={pw} onChange={e => setPw(e.target.value)} onKeyDown={e => e.key === "Enter" && login()} /><button className="btn" style={{ width: "100%" }} onClick={login}>ঢোকো</button>{err && <p className="msg err">{err}</p>}</div></div></div>;
+  const books = d ? [...d.books].sort(cmp) : [], chs = d ? d.chapters.filter(c => c.bookId === bk).sort(cmp) : [], secs = d ? d.sections.filter(s => s.chapterId === ch).sort(cmp) : [];
+  const submitQuick = async () => { if (!qn.trim() || !quick) return; const parent = quick === "chapter" ? bk : quick === "section" ? ch : ""; const j = await act({ op: "add", type: quick, parent, names: qn }); if (j.ids?.length) { const id = j.ids[0]; if (quick === "book") { setBk(id); setCh(""); setSc(""); } if (quick === "chapter") { setCh(id); setSc(""); } if (quick === "section") setSc(id); } setQuick(null); setQn(""); };
+  const upd = (i, p) => setFiles(a => a.map((x, j) => j === i ? { ...x, ...p } : x));
+  const one = async (it, i, stamp) => {
+    const f = it.f, ext = (f.name.split(".").pop() || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    upd(i, { st: "প্রস্তুত", p: 0 }); const oid = hex(await crypto.subtle.digest("SHA-256", await f.arrayBuffer()));
+    const init = await api("/api/admin/upload", { op: "init", chapterId: ch, sectionId: sc, ext, size: f.size, oid, stamp: stamp + i });
+    if (!init.path) throw new Error(init.error || "init");
+    if (init.put) {
+      upd(i, { st: "আপলোড হচ্ছে" });
+      try { await put(init.put.href, init.put.header, f, p => upd(i, { p })); }
+      catch (e) { if (f.size > 4.4e6) throw new Error("ব্রাউজার থেকে সরাসরি আপলোড আটকেছে"); const r = await fetch("/api/admin/upload?path=" + encodeURIComponent(init.path), { method: "PUT", body: f }); if (!r.ok) throw new Error("আপলোড ব্যর্থ"); return; }
+    }
+    const c = await api("/api/admin/upload", { op: "commit", path: init.path, oid, size: f.size, verify: init.verify }); if (!c.ok) throw new Error(c.error || "commit");
+  };
+  const run = async () => { setBusy(true); const stamp = Date.now(), q = [...files]; let n = 0;
+    const w = async () => { while (n < q.length) { const i = n++; if (q[i].st === "শেষ") continue; try { await one(q[i], i, stamp); upd(i, { st: "শেষ", p: 1 }); } catch (e) { upd(i, { st: "ভুল", err: e.message }); } } };
+    await Promise.all([w(), w()]); setBusy(false); reload(); };
+  const pick = list => { const arr = [...list].filter(f => /^(image|video)\//.test(f.type) || /\.(jpe?g|png|webp|gif|mp4|m4v|webm|mov)$/i.test(f.name)).map(f => ({ f, st: "অপেক্ষা", p: 0 })); setFiles(a => [...a, ...arr]); };
+  const ren = (type, x) => { const n = prompt("নতুন নাম", x.name); if (n && n.trim() && n !== x.name) act({ op: "rename", type, id: x.id, name: n }); };
+  const del = (type, x, note) => { if (confirm(`"${x.name}" মুছবে? ${note}`)) act({ op: "delete", type, id: x.id }); };
+  const cnt = id => d.images.filter(i => i.chapterId === id).length;
+  const submitAdd = async () => { if (!addTx.trim()) return; await act({ op: "add", type: add.type, parent: add.parent, names: addTx }); setAdd(null); setAddTx(""); };
+  const saveTok = async () => { setBm("…"); const j = await api("/api/admin/bot", { action: "token", token: tok }); setBm(j.ok ? "Token আপডেট হয়েছে, bot চালু" : (j.error || "ব্যর্থ")); if (j.ok) { setTok(""); api("/api/admin/bot", null, "GET").then(setBot); } };
+  const syncHook = async () => { setBm("…"); const j = await api("/api/admin/bot", { action: "sync" }); setBm(j.ok ? "Webhook ঠিক করা হয়েছে" : (j.error || "ব্যর্থ")); api("/api/admin/bot", null, "GET").then(setBot); };
+  const Add = ({ type, parent, label }) => add && add.type === type && add.parent === parent ? <div style={{ margin: "8px 0" }}><textarea rows={3} autoFocus placeholder={"প্রতি লাইনে একটা নাম\n3 - মরিচ\n6 - বেগুন"} value={addTx} onChange={e => setAddTx(e.target.value)} /><div className="row"><button className="btn" onClick={submitAdd}>যোগ করো</button><button className="gh" onClick={() => setAdd(null)}>বাদ</button></div></div> : <button className="gh" onClick={() => { setAdd({ type, parent }); setAddTx(""); }}>+ {label}</button>;
+  return <div className="ah"><div className="in">
+    <div className="top"><h1>ahad</h1><button className="gh" onClick={async () => { await api("/api/admin/login", null, "DELETE"); setAuth(false); }}>বের হও</button></div>
+    <div className="tabs">{[["up", "আপলোড"], ["lib", "লাইব্রেরি"], ["bot", "বট"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
+    {!d ? <p className="msg">লোড হচ্ছে…</p> : tab === "up" ? <>
+      <div className="cd">
+        <label>বই</label><select value={bk} onChange={e => { setBk(e.target.value); setCh(""); setSc(""); }}><option value="">— বেছে নাও —</option>{books.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+        <label>অধ্যায়</label><select value={ch} disabled={!bk} onChange={e => { setCh(e.target.value); setSc(""); }}><option value="">— বেছে নাও —</option>{chs.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+        <label>বিভাগ (ঐচ্ছিক)</label><select value={sc} disabled={!ch} onChange={e => setSc(e.target.value)}><option value="">অধ্যায়ে সরাসরি</option>{secs.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select>
+        {quick ? <div><input type="text" autoFocus placeholder={{ book: "নতুন বইয়ের নাম", chapter: "যেমন: 3 - মরিচ", section: "বিভাগের নাম" }[quick]} value={qn} onChange={e => setQn(e.target.value)} onKeyDown={e => e.key === "Enter" && submitQuick()} /><div className="row"><button className="btn" onClick={submitQuick}>যোগ করো</button><button className="gh" onClick={() => setQuick(null)}>বাদ</button></div></div>
+          : <div className="row"><button className="gh" onClick={() => setQuick("book")}>+ বই</button><button className="gh" disabled={!bk} onClick={() => setQuick("chapter")}>+ অধ্যায়</button><button className="gh" disabled={!ch} onClick={() => setQuick("section")}>+ বিভাগ</button></div>}
+      </div>
+      <div className="cd">
+        <div className={"drop" + (ov ? " ov" : "")} onClick={() => fi.current.click()} onDragOver={e => { e.preventDefault(); setOv(true); }} onDragLeave={() => setOv(false)} onDrop={e => { e.preventDefault(); setOv(false); pick(e.dataTransfer.files); }}>ছবি বা ভিডিও বেছে নাও<br /><small>অথবা এখানে টেনে আনো</small></div>
+        <input ref={fi} type="file" multiple accept="image/*,video/*" hidden onChange={e => { pick(e.target.files); e.target.value = ""; }} />
+        {files.length > 0 && <div style={{ marginTop: 10 }}>{files.map((x, i) => <div className="it" key={i}><span className="n">{x.f.name}</span><small>{sz(x.f.size)}</small>{x.st === "আপলোড হচ্ছে" ? <div className="bar"><i style={{ width: x.p * 100 + "%" }} /></div> : <small className={x.st === "ভুল" ? "err" : ""} title={x.err}>{x.st === "ভুল" ? "ভুল: " + (x.err || "") : x.st}</small>}{!busy && x.st !== "শেষ" && <button className="gh" onClick={() => setFiles(a => a.filter((_, j) => j !== i))}>✕</button>}</div>)}</div>}
+        <div className="row" style={{ marginTop: 14 }}><button className="btn" disabled={busy || !ch || !files.some(x => x.st !== "শেষ")} onClick={run}>{busy ? "আপলোড হচ্ছে…" : `আপলোড (${files.filter(x => x.st !== "শেষ").length})`}</button>{files.some(x => x.st === "শেষ") && !busy && <button className="gh" onClick={() => setFiles(a => a.filter(x => x.st !== "শেষ"))}>শেষগুলো সরাও</button>}<span className="sp" /></div>
+        {!ch && <p className="msg">আগে বই ও অধ্যায় বেছে নাও।</p>}
+      </div></> : tab === "lib" ? <>
+      <div className="cd"><Add type="book" parent="" label="নতুন বই" /></div>
+      {books.map(b => <div className="cd" key={b.id}><div className="row"><b className="sp">{b.name}</b><button className="gh" onClick={() => ren("book", b)}>নাম</button><button className="gh rd" onClick={() => del("book", b, "সব অধ্যায় ও ছবি মুছে যাবে।")}>মোছো</button></div>
+        {d.chapters.filter(c => c.bookId === b.id).sort(cmp).map(c => <div className="ch" key={c.id}><div className="row"><span className="sp">{c.name} <small style={{ color: "var(--m)" }}>· {cnt(c.id)}</small></span><button className="gh" onClick={() => setView(view === c.id ? "" : c.id)}>{view === c.id ? "বন্ধ" : "ফাইল"}</button><button className="gh" onClick={() => ren("chapter", c)}>নাম</button><button className="gh rd" onClick={() => del("chapter", c, "ভেতরের সব ছবি মুছে যাবে।")}>মোছো</button></div>
+          {d.sections.filter(s => s.chapterId === c.id).sort(cmp).map(s => <div className="ch sc" key={s.id}><div className="row"><span className="sp">{s.name}</span><button className="gh" onClick={() => ren("section", s)}>নাম</button><button className="gh rd" onClick={() => del("section", s, "ওই বিভাগের ছবি মুছে যাবে।")}>মোছো</button></div></div>)}
+          <div style={{ marginTop: 6 }}><Add type="section" parent={c.id} label="বিভাগ" /></div>
+          {view === c.id && <div className="gr">{d.images.filter(i => i.chapterId === c.id).map(i => <div key={i.id}>{i.type === "video" ? <video src={src(i.path)} muted preload="metadata" /> : <img src={src(i.path)} loading="lazy" alt="" />}<button onClick={() => confirm("মুছবে?") && act({ op: "deleteMedia", path: i.path })}>মোছো</button></div>)}</div>}
+        </div>)}
+        <div style={{ marginTop: 10 }}><Add type="chapter" parent={b.id} label="অধ্যায়" /></div></div>)}
+    </> : <>
+      <div className="cd"><h2 style={{ marginTop: 0 }}>বট</h2>{!bot ? <p className="msg">লোড হচ্ছে…</p> : <><div className="it"><span className="n">নাম</span><b>{bot.username ? "@" + bot.username : "Token কাজ করছে না"}</b></div><div className="it"><span className="n">Token কোথা থেকে</span><small>{bot.source}</small></div><div className="it"><span className="n">Webhook</span><small>{bot.webhook ? "চালু" : "বন্ধ"}</small></div>{bot.lastError && <p className="msg err">শেষ error: {bot.lastError}</p>}<div className="row" style={{ marginTop: 12 }}><button className="gh" onClick={syncHook}>Webhook ঠিক করো</button></div></>}</div>
+      <div className="cd"><h2 style={{ marginTop: 0 }}>নতুন Token</h2><input type="password" placeholder="BotFather থেকে পাওয়া token" value={tok} onChange={e => setTok(e.target.value)} autoComplete="off" /><button className="btn" disabled={!tok.trim()} onClick={saveTok}>Token সেভ করো</button>{bm && <p className="msg">{bm}</p>}</div>
+    </>}
+  </div></div>;
+}

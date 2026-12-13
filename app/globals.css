@@ -66,3 +66,4 @@ button{font:inherit;color:inherit;cursor:pointer}
 .th{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:4px 6px 12px}.th button{border:2px solid var(--line);background:var(--bg);border-radius:12px;padding:10px 0 6px;font:12px sans-serif;color:var(--ink)}.th button i{display:block;width:26px;height:26px;border-radius:50%;margin:0 auto 6px;border:1px solid #0003}.th button.on{border-color:var(--acc)}
 .lb button{display:grid;place-items:center;padding:0 14px}.lb .top button{width:44px;padding:0}
 @media print{.bar,.pill,.fab,.dr,.bd{display:none!important}}
+.sheet video{width:100%;display:block;background:#000;border-radius:2px;min-height:140px}.lb .sl video{margin:auto;max-width:100%;max-height:100%}

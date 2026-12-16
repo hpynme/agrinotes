@@ -12,10 +12,10 @@ const src = p => "/api/img?p=" + encodeURIComponent(p);
 export default function Admin() {
   const [auth, setAuth] = useState(null), [pw, setPw] = useState(""), [err, setErr] = useState(""), [tab, setTab] = useState("up"), [d, setD] = useState(null);
   const [bk, setBk] = useState(""), [ch, setCh] = useState(""), [sc, setSc] = useState(""), [quick, setQuick] = useState(null), [qn, setQn] = useState("");
-  const [files, setFiles] = useState([]), [busy, setBusy] = useState(false), [ov, setOv] = useState(false), [add, setAdd] = useState(null), [addTx, setAddTx] = useState(""), [view, setView] = useState(""), [bot, setBot] = useState(null), [tok, setTok] = useState(""), [bm, setBm] = useState(""), fi = useRef(null), [nt, setNt] = useState("");
+  const [files, setFiles] = useState([]), [busy, setBusy] = useState(false), [ov, setOv] = useState(false), [add, setAdd] = useState(null), [addTx, setAddTx] = useState(""), [view, setView] = useState(""), [bot, setBot] = useState(null), [tok, setTok] = useState(""), [bm, setBm] = useState(""), fi = useRef(null), [nt, setNt] = useState(""), [mod, setMod] = useState(null), [mt, setMt] = useState(""), [mm, setMm] = useState("");
   const reload = () => fetch("/api/data", { cache: "no-store" }).then(r => r.json()).then(setD);
   useEffect(() => { api("/api/admin/act", null, "GET").then(j => { setAuth(!!j.ok); if (j.ok) reload(); }); }, []);
-  useEffect(() => { if (auth && tab === "bot") api("/api/admin/bot", null, "GET").then(setBot); }, [auth, tab]);
+  useEffect(() => { if (auth && tab === "bot") api("/api/admin/bot", null, "GET").then(setBot); if (auth && tab === "ch") api("/api/admin/mod", null, "GET").then(setMod); }, [auth, tab]);
   const login = async () => { setErr(""); const j = await api("/api/admin/login", { password: pw }); if (j.ok) { setAuth(true); setPw(""); reload(); } else setErr("পাসওয়ার্ড ঠিক নয়"); };
   const act = async b => { const j = await api("/api/admin/act", b); if (j.status === 401) setAuth(false); else if (!j.ok) alert(j.error || "ব্যর্থ হয়েছে"); await reload(); return j; };
   if (auth === null) return <div className="ah" />;
@@ -43,6 +43,8 @@ export default function Admin() {
   const del = (type, x, note) => { if (confirm(`"${x.name}" মুছবে? ${note}`)) act({ op: "delete", type, id: x.id }); };
   const cnt = id => d.images.filter(i => i.chapterId === id).length;
   const submitAdd = async () => { if (!addTx.trim()) return; await act({ op: "add", type: add.type, parent: add.parent, names: addTx }); setAdd(null); setAddTx(""); };
+  const refMod = () => api("/api/admin/mod", null, "GET").then(setMod);
+  const modAct = async (b, msg) => { setMm("…"); const j = await api("/api/admin/mod", b); setMm(j.ok ? (msg || "হয়েছে") : (j.error || "ব্যর্থ")); refMod(); return j; };
   const refBots = () => api("/api/admin/bot", null, "GET").then(setBot);
   const saveTok = async () => { setBm("…"); const j = await api("/api/admin/bot", { action: "token", token: tok }); setBm(j.ok ? "মূল বটের token আপডেট হয়েছে" : (j.error || "ব্যর্থ")); if (j.ok) { setTok(""); refBots(); } };
   const addBot = async () => { setBm("…"); const j = await api("/api/admin/bot", { action: "add", token: nt }); setBm(j.ok ? "নতুন বট যোগ হয়েছে ও চালু" : (j.error || "ব্যর্থ")); if (j.ok) { setNt(""); refBots(); } };
@@ -51,7 +53,7 @@ export default function Admin() {
   const Add = ({ type, parent, label }) => add && add.type === type && add.parent === parent ? <div style={{ margin: "8px 0" }}><textarea rows={3} autoFocus placeholder={"প্রতি লাইনে একটা নাম\n3 - মরিচ\n6 - বেগুন"} value={addTx} onChange={e => setAddTx(e.target.value)} /><div className="row"><button className="btn" onClick={submitAdd}>যোগ করো</button><button className="gh" onClick={() => setAdd(null)}>বাদ</button></div></div> : <button className="gh" onClick={() => { setAdd({ type, parent }); setAddTx(""); }}>+ {label}</button>;
   return <div className="ah"><div className="in">
     <div className="top"><h1>ahad</h1><button className="gh" onClick={async () => { await api("/api/admin/login", null, "DELETE"); setAuth(false); }}>বের হও</button></div>
-    <div className="tabs">{[["up", "আপলোড"], ["lib", "লাইব্রেরি"], ["bot", "বট"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="tabs">{[["up", "আপলোড"], ["lib", "লাইব্রেরি"], ["bot", "বট"], ["ch", "চ্যানেল"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
     {!d ? <p className="msg">লোড হচ্ছে…</p> : tab === "up" ? <>
       <div className="cd">
         <label>বই</label><select value={bk} onChange={e => { setBk(e.target.value); setCh(""); setSc(""); }}><option value="">— বেছে নাও —</option>{books.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
@@ -75,10 +77,18 @@ export default function Admin() {
           {view === c.id && <div className="gr">{d.images.filter(i => i.chapterId === c.id).map(i => <div key={i.id}>{i.type === "video" ? <video src={src(i.path)} muted preload="metadata" /> : <img src={src(i.path)} loading="lazy" alt="" />}<button onClick={() => confirm("মুছবে?") && act({ op: "deleteMedia", path: i.path })}>মোছো</button></div>)}</div>}
         </div>)}
         <div style={{ marginTop: 10 }}><Add type="chapter" parent={b.id} label="অধ্যায়" /></div></div>)}
-    </> : <>
+    </> : tab === "bot" ? <>
       <div className="cd"><h2 style={{ marginTop: 0 }}>বট সমূহ</h2>{!bot ? <p className="msg">লোড হচ্ছে…</p> : <>{(bot.bots || []).map(b => <div className="it" key={b.id}><span className="n"><b>{b.username ? "@" + b.username : "Token কাজ করছে না"}</b>{b.main && <small> · মূল</small>}</span><small className={b.webhook ? "" : "err"}>{b.webhook ? "চালু" : "বন্ধ"}</small>{!b.main && <button className="gh rd" onClick={() => rmBot(b)}>সরাও</button>}</div>)}{(bot.bots || []).filter(b => b.lastError).map(b => <p className="msg err" key={b.id}>@{b.username}: {b.lastError}</p>)}<div className="row" style={{ marginTop: 12 }}><button className="gh" onClick={syncHook}>সব Webhook ঠিক করো</button></div></>}{bm && <p className="msg">{bm}</p>}</div>
       <div className="cd"><h2 style={{ marginTop: 0 }}>নতুন বট যোগ করো</h2><input type="password" placeholder="BotFather থেকে পাওয়া token" value={nt} onChange={e => setNt(e.target.value)} autoComplete="off" /><button className="btn" disabled={!nt.trim()} onClick={addBot}>বট যোগ করো</button></div>
       <div className="cd"><h2 style={{ marginTop: 0 }}>মূল বটের token বদলাও</h2><input type="password" placeholder="নতুন token" value={tok} onChange={e => setTok(e.target.value)} autoComplete="off" /><button className="btn" disabled={!tok.trim()} onClick={saveTok}>সেভ করো</button></div>
+    </> : <>
+      <div className="cd"><h2 style={{ marginTop: 0 }}>চ্যানেল ম্যানেজার বট</h2>{!mod ? <p className="msg">লোড হচ্ছে…</p> : !mod.configured ? <p className="msg">এখনও কোনো বট নেই। BotFather থেকে নতুন একটা বট বানিয়ে নিচে token দাও।</p> : <>
+        <div className="it"><span className="n"><b>{mod.username ? "@" + mod.username : "Token কাজ করছে না"}</b></span><small className={mod.webhook ? "" : "err"}>{mod.webhook ? "চালু" : "বন্ধ"}</small></div>
+        <div className="it"><span className="n">মালিক</span><small>{mod.owner ? "ঠিক করা আছে" : "এখনও কেউ নেই"}</small>{mod.owner && <button className="gh" onClick={() => confirm("মালিক সরাবে?") && modAct({ action: "resetOwner" }, "মালিক সরানো হয়েছে")}>রিসেট</button>}</div>
+        {!mod.owner && <div className="cd" style={{ background: "#000", marginTop: 12 }}><label>বটকে Telegram-এ এই লেখাটা পাঠাও (শুধু তুমি জানবে)</label><b style={{ fontSize: 18, letterSpacing: ".05em" }}>/claim {mod.claim}</b></div>}
+        <h2>চ্যানেল</h2>{(mod.channels || []).length ? mod.channels.map(c => <div className="it" key={c.id}><span className="n">{c.title}{c.username ? " · @" + c.username : ""}</span>{mod.active === c.id && <small>সক্রিয়</small>}<button className="gh rd" onClick={() => modAct({ action: "dropChannel", id: c.id }, "সরানো হয়েছে")}>সরাও</button></div>) : <p className="msg">কোনো চ্যানেল নেই। বটে /setchannel @username লেখো, অথবা চ্যানেলের পোস্ট ফরোয়ার্ড করো।</p>}
+        <div className="row" style={{ marginTop: 12 }}><button className="gh" onClick={() => modAct({ action: "sync" }, "Webhook ঠিক করা হয়েছে")}>Webhook ঠিক করো</button><span className="sp" /><small className="msg">{mod.bans} টি ব্যান লগ</small></div></>}{mm && <p className="msg">{mm}</p>}</div>
+      <div className="cd"><h2 style={{ marginTop: 0 }}>{mod?.configured ? "Token বদলাও" : "বটের Token"}</h2><input type="password" placeholder="BotFather থেকে পাওয়া token" value={mt} onChange={e => setMt(e.target.value)} autoComplete="off" /><button className="btn" disabled={!mt.trim()} onClick={async () => { const j = await modAct({ action: "token", token: mt }, "বট চালু হয়েছে"); if (j.ok) setMt(""); }}>সেভ করো</button></div>
     </>}
   </div></div>;
 }

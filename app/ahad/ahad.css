@@ -16,3 +16,4 @@
 .ah .gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin-top:10px}.ah .gr div{position:relative;border:1px solid var(--l);border-radius:10px;overflow:hidden;aspect-ratio:3/4;background:#111}.ah .gr img,.ah .gr video{width:100%;height:100%;object-fit:cover}.ah .gr button{position:absolute;right:5px;bottom:5px;background:#000b;color:#fff;border:1px solid #fff4;border-radius:20px;font-size:11px;padding:3px 9px;cursor:pointer}
 .ah .msg{color:var(--m);font-size:13px;margin:6px 2px}.ah .err{color:#ff6b6b}
 .ah .login{min-height:100%;display:grid;place-items:center;padding:20px}.ah .login .cd{width:100%;max-width:340px;padding:26px}
+.ah .tabs button{padding:10px 2px;font-size:13px}

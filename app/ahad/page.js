@@ -12,10 +12,10 @@ const src = p => "/api/img?p=" + encodeURIComponent(p);
 export default function Admin() {
   const [auth, setAuth] = useState(null), [pw, setPw] = useState(""), [err, setErr] = useState(""), [tab, setTab] = useState("up"), [d, setD] = useState(null);
   const [bk, setBk] = useState(""), [ch, setCh] = useState(""), [sc, setSc] = useState(""), [quick, setQuick] = useState(null), [qn, setQn] = useState("");
-  const [files, setFiles] = useState([]), [busy, setBusy] = useState(false), [ov, setOv] = useState(false), [add, setAdd] = useState(null), [addTx, setAddTx] = useState(""), [view, setView] = useState(""), [bot, setBot] = useState(null), [tok, setTok] = useState(""), [bm, setBm] = useState(""), fi = useRef(null), [nt, setNt] = useState(""), [mod, setMod] = useState(null), [mt, setMt] = useState(""), [mm, setMm] = useState("");
+  const [files, setFiles] = useState([]), [busy, setBusy] = useState(false), [ov, setOv] = useState(false), [add, setAdd] = useState(null), [addTx, setAddTx] = useState(""), [view, setView] = useState(""), [bot, setBot] = useState(null), [tok, setTok] = useState(""), [bm, setBm] = useState(""), fi = useRef(null), [nt, setNt] = useState(""), [mod, setMod] = useState(null), [mt, setMt] = useState(""), [mm, setMm] = useState(""), [bc, setBc] = useState(null), [bf, setBf] = useState({ id: "", hash: "", phone: "", code: "", pw: "", tok: "" }), [bmsg, setBmsg] = useState("");
   const reload = () => fetch("/api/data", { cache: "no-store" }).then(r => r.json()).then(setD);
   useEffect(() => { api("/api/admin/act", null, "GET").then(j => { setAuth(!!j.ok); if (j.ok) reload(); }); }, []);
-  useEffect(() => { if (auth && tab === "bot") api("/api/admin/bot", null, "GET").then(setBot); if (auth && tab === "ch") api("/api/admin/mod", null, "GET").then(setMod); }, [auth, tab]);
+  useEffect(() => { if (auth && tab === "bot") api("/api/admin/bot", null, "GET").then(setBot); if (auth && tab === "ch") api("/api/admin/mod", null, "GET").then(setMod); if (auth && tab === "bc") api("/api/admin/bc", null, "GET").then(setBc); }, [auth, tab]);
   const login = async () => { setErr(""); const j = await api("/api/admin/login", { password: pw }); if (j.ok) { setAuth(true); setPw(""); reload(); } else setErr("পাসওয়ার্ড ঠিক নয়"); };
   const act = async b => { const j = await api("/api/admin/act", b); if (j.status === 401) setAuth(false); else if (!j.ok) alert(j.error || "ব্যর্থ হয়েছে"); await reload(); return j; };
   if (auth === null) return <div className="ah" />;
@@ -45,6 +45,9 @@ export default function Admin() {
   const submitAdd = async () => { if (!addTx.trim()) return; await act({ op: "add", type: add.type, parent: add.parent, names: addTx }); setAdd(null); setAddTx(""); };
   const refMod = () => api("/api/admin/mod", null, "GET").then(setMod);
   const modAct = async (b, msg) => { setMm("…"); const j = await api("/api/admin/mod", b); setMm(j.ok ? (msg || "হয়েছে") : (j.error || "ব্যর্থ")); refMod(); return j; };
+  const refBc = () => api("/api/admin/bc", null, "GET").then(setBc);
+  const bcAct = async (b, ok) => { setBmsg("…"); const j = await api("/api/admin/bc", b); setBmsg(j.ok ? (ok || "") : (j.error || "ব্যর্থ")); await refBc(); return j; };
+  const sf = (k, v) => setBf(o => ({ ...o, [k]: v }));
   const refBots = () => api("/api/admin/bot", null, "GET").then(setBot);
   const saveTok = async () => { setBm("…"); const j = await api("/api/admin/bot", { action: "token", token: tok }); setBm(j.ok ? "মূল বটের token আপডেট হয়েছে" : (j.error || "ব্যর্থ")); if (j.ok) { setTok(""); refBots(); } };
   const addBot = async () => { setBm("…"); const j = await api("/api/admin/bot", { action: "add", token: nt }); setBm(j.ok ? "নতুন বট যোগ হয়েছে ও চালু" : (j.error || "ব্যর্থ")); if (j.ok) { setNt(""); refBots(); } };
@@ -53,7 +56,7 @@ export default function Admin() {
   const Add = ({ type, parent, label }) => add && add.type === type && add.parent === parent ? <div style={{ margin: "8px 0" }}><textarea rows={3} autoFocus placeholder={"প্রতি লাইনে একটা নাম\n3 - মরিচ\n6 - বেগুন"} value={addTx} onChange={e => setAddTx(e.target.value)} /><div className="row"><button className="btn" onClick={submitAdd}>যোগ করো</button><button className="gh" onClick={() => setAdd(null)}>বাদ</button></div></div> : <button className="gh" onClick={() => { setAdd({ type, parent }); setAddTx(""); }}>+ {label}</button>;
   return <div className="ah"><div className="in">
     <div className="top"><h1>ahad</h1><button className="gh" onClick={async () => { await api("/api/admin/login", null, "DELETE"); setAuth(false); }}>বের হও</button></div>
-    <div className="tabs">{[["up", "আপলোড"], ["lib", "লাইব্রেরি"], ["bot", "বট"], ["ch", "চ্যানেল"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="tabs">{[["up", "আপলোড"], ["lib", "লাইব্রেরি"], ["bot", "বট"], ["ch", "চ্যানেল"], ["bc", "ব্রডকাস্ট"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{l}</button>)}</div>
     {!d ? <p className="msg">লোড হচ্ছে…</p> : tab === "up" ? <>
       <div className="cd">
         <label>বই</label><select value={bk} onChange={e => { setBk(e.target.value); setCh(""); setSc(""); }}><option value="">— বেছে নাও —</option>{books.map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
@@ -81,7 +84,7 @@ export default function Admin() {
       <div className="cd"><h2 style={{ marginTop: 0 }}>বট সমূহ</h2>{!bot ? <p className="msg">লোড হচ্ছে…</p> : <>{(bot.bots || []).map(b => <div className="it" key={b.id}><span className="n"><b>{b.username ? "@" + b.username : "Token কাজ করছে না"}</b>{b.main && <small> · মূল</small>}</span><small className={b.webhook ? "" : "err"}>{b.webhook ? "চালু" : "বন্ধ"}</small>{!b.main && <button className="gh rd" onClick={() => rmBot(b)}>সরাও</button>}</div>)}{(bot.bots || []).filter(b => b.lastError).map(b => <p className="msg err" key={b.id}>@{b.username}: {b.lastError}</p>)}<div className="row" style={{ marginTop: 12 }}><button className="gh" onClick={syncHook}>সব Webhook ঠিক করো</button></div></>}{bm && <p className="msg">{bm}</p>}</div>
       <div className="cd"><h2 style={{ marginTop: 0 }}>নতুন বট যোগ করো</h2><input type="password" placeholder="BotFather থেকে পাওয়া token" value={nt} onChange={e => setNt(e.target.value)} autoComplete="off" /><button className="btn" disabled={!nt.trim()} onClick={addBot}>বট যোগ করো</button></div>
       <div className="cd"><h2 style={{ marginTop: 0 }}>মূল বটের token বদলাও</h2><input type="password" placeholder="নতুন token" value={tok} onChange={e => setTok(e.target.value)} autoComplete="off" /><button className="btn" disabled={!tok.trim()} onClick={saveTok}>সেভ করো</button></div>
-    </> : <>
+    </> : tab === "ch" ? <>
       <div className="cd"><h2 style={{ marginTop: 0 }}>চ্যানেল ম্যানেজার বট</h2>{!mod ? <p className="msg">লোড হচ্ছে…</p> : !mod.configured ? <p className="msg">এখনও কোনো বট নেই। BotFather থেকে নতুন একটা বট বানিয়ে নিচে token দাও।</p> : <>
         <div className="it"><span className="n"><b>{mod.username ? "@" + mod.username : "Token কাজ করছে না"}</b></span><small className={mod.webhook ? "" : "err"}>{mod.webhook ? "চালু" : "বন্ধ"}</small></div>
         <div className="it"><span className="n">মালিক</span><small>{mod.owner ? "ঠিক করা আছে" : "এখনও কেউ নেই"}</small>{mod.owner && <button className="gh" onClick={() => confirm("মালিক সরাবে?") && modAct({ action: "resetOwner" }, "মালিক সরানো হয়েছে")}>রিসেট</button>}</div>
@@ -89,6 +92,24 @@ export default function Admin() {
         <h2>চ্যানেল</h2>{(mod.channels || []).length ? mod.channels.map(c => <div className="it" key={c.id}><span className="n">{c.title}{c.username ? " · @" + c.username : ""}</span>{mod.active === c.id && <small>সক্রিয়</small>}<button className="gh rd" onClick={() => modAct({ action: "dropChannel", id: c.id }, "সরানো হয়েছে")}>সরাও</button></div>) : <p className="msg">কোনো চ্যানেল নেই। বটে /setchannel @username লেখো, অথবা চ্যানেলের পোস্ট ফরোয়ার্ড করো।</p>}
         <div className="row" style={{ marginTop: 12 }}><button className="gh" onClick={() => modAct({ action: "sync" }, "Webhook ঠিক করা হয়েছে")}>Webhook ঠিক করো</button><span className="sp" /><small className="msg">{mod.bans} টি ব্যান লগ</small></div></>}{mm && <p className="msg">{mm}</p>}</div>
       <div className="cd"><h2 style={{ marginTop: 0 }}>{mod?.configured ? "Token বদলাও" : "বটের Token"}</h2><input type="password" placeholder="BotFather থেকে পাওয়া token" value={mt} onChange={e => setMt(e.target.value)} autoComplete="off" /><button className="btn" disabled={!mt.trim()} onClick={async () => { const j = await modAct({ action: "token", token: mt }, "বট চালু হয়েছে"); if (j.ok) setMt(""); }}>সেভ করো</button></div>
-    </>}
+    </> : tab === "bc" ? <>
+      <div className="cd"><h2 style={{ marginTop: 0 }}>Telegram অ্যাকাউন্ট লগইন</h2>{!bc ? <p className="msg">লোড হচ্ছে…</p> : bc.step === "done" ? <>
+        <div className="it"><span className="n"><b>{bc.me?.name || "লগইন আছে"}</b>{bc.me?.username ? " · @" + bc.me.username : ""}</span><small>লগইন আছে</small></div>
+        <div className="row" style={{ marginTop: 10 }}><button className="gh rd" onClick={() => confirm("লগআউট করবে?") && bcAct({ action: "logout" }, "লগআউট হয়েছে")}>লগআউট</button></div></> : <>
+        {bc.step === "none" && <><p className="msg">my.telegram.org → API development tools থেকে api_id ও api_hash নাও।</p>
+          <label>api_id</label><input type="text" inputMode="numeric" value={bf.id || bc.apiId} onChange={e => sf("id", e.target.value)} />
+          <label>api_hash</label><input type="password" autoComplete="off" placeholder={bc.api ? "সেভ করা আছে (বদলাতে নতুনটা লেখো)" : ""} value={bf.hash} onChange={e => sf("hash", e.target.value)} />
+          <label>ফোন নম্বর (দেশ কোডসহ, যেমন +88017XXXXXXXX)</label><input type="text" inputMode="tel" value={bf.phone} onChange={e => sf("phone", e.target.value)} />
+          <button className="btn" disabled={!bf.phone.trim() || !(bf.id || bc.apiId) || !(bf.hash || bc.api)} onClick={async () => { if (bf.id || bf.hash) { const r = await api("/api/admin/bc", { action: "api", id: bf.id || bc.apiId, hash: bf.hash }); if (!r.ok) return setBmsg(r.error || "ব্যর্থ"); } bcAct({ action: "sendCode", phone: bf.phone }, "কোড পাঠানো হয়েছে, Telegram অ্যাপ দেখো"); }}>কোড পাঠাও</button></>}
+        {bc.step === "code" && <><p className="msg">Telegram অ্যাপে (SMS-এ নয়) আসা কোডটা লেখো।</p><input type="text" inputMode="numeric" autoFocus placeholder="কোড" value={bf.code} onChange={e => sf("code", e.target.value)} /><div className="row"><button className="btn" disabled={!bf.code.trim()} onClick={async () => { const j = await bcAct({ action: "verify", code: bf.code }, "লগইন হয়েছে"); if (j.ok && !j.need2fa) sf("code", ""); }}>লগইন করো</button><button className="gh" onClick={() => bcAct({ action: "cancelLogin" })}>বাদ</button></div></>}
+        {bc.step === "2fa" && <><p className="msg">তোমার অ্যাকাউন্টে 2-step পাসওয়ার্ড আছে, সেটা লেখো।</p><input type="password" autoFocus autoComplete="off" value={bf.pw} onChange={e => sf("pw", e.target.value)} /><div className="row"><button className="btn" disabled={!bf.pw} onClick={async () => { const j = await bcAct({ action: "verify", password: bf.pw }, "লগইন হয়েছে"); if (j.ok) sf("pw", ""); }}>নিশ্চিত করো</button><button className="gh" onClick={() => bcAct({ action: "cancelLogin" })}>বাদ</button></div></>}</>}{bmsg && <p className="msg">{bmsg}</p>}</div>
+      <div className="cd"><h2 style={{ marginTop: 0 }}>ব্রডকাস্ট বট</h2>{bc && <>
+        <div className="it"><span className="n"><b>{bc.bot ? "@" + bc.bot : "Token কাজ করছে না"}</b></span><small className={bc.hook ? "" : "err"}>{bc.hook ? "চালু" : "বন্ধ"}</small></div>
+        <div className="it"><span className="n">মালিক</span><small>{bc.owner ? "ঠিক করা আছে" : "এখনও কেউ নেই"}</small>{bc.owner && <button className="gh" onClick={() => confirm("মালিক সরাবে?") && bcAct({ action: "resetOwner" }, "সরানো হয়েছে")}>রিসেট</button>}</div>
+        <div className="it"><span className="n">সেভ করা</span><small>{bc.posts}টি পোস্ট · {bc.targets}টি চ্যাট</small></div>
+        {!bc.owner && <div className="cd" style={{ background: "#000", marginTop: 12 }}><label>বটকে Telegram-এ এটা পাঠাও</label><b style={{ fontSize: 18 }}>/claim {bc.claim}</b></div>}
+        <div className="row" style={{ marginTop: 12 }}><button className="gh" onClick={() => bcAct({ action: "sync" }, "Webhook ঠিক করা হয়েছে")}>Webhook ঠিক করো</button></div></>}
+      </div>
+    </> : null}
   </div></div>;
 }

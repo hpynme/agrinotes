@@ -96,7 +96,7 @@ export default function Admin() {
       <div className="cd"><h2 style={{ marginTop: 0 }}>Telegram অ্যাকাউন্ট লগইন</h2>{!bc ? <p className="msg">লোড হচ্ছে…</p> : bc.step === "done" ? <>
         <div className="it"><span className="n"><b>{bc.me?.name || "লগইন আছে"}</b>{bc.me?.username ? " · @" + bc.me.username : ""}</span><small>লগইন আছে</small></div>
         <div className="row" style={{ marginTop: 10 }}><button className="gh rd" onClick={() => confirm("লগআউট করবে?") && bcAct({ action: "logout" }, "লগআউট হয়েছে")}>লগআউট</button></div></> : <>
-        {bc.step === "none" && <><p className="msg">my.telegram.org → API development tools থেকে api_id ও api_hash নাও।</p>
+        {bc.step === "none" && <><p className="msg">এটা বটের ভেতরেও করা যায় (/start → 🔑 লগইন করো)। চাইলে এখান থেকেও পারো।</p>
           <label>api_id</label><input type="text" inputMode="numeric" value={bf.id || bc.apiId} onChange={e => sf("id", e.target.value)} />
           <label>api_hash</label><input type="password" autoComplete="off" placeholder={bc.api ? "সেভ করা আছে (বদলাতে নতুনটা লেখো)" : ""} value={bf.hash} onChange={e => sf("hash", e.target.value)} />
           <label>ফোন নম্বর (দেশ কোডসহ, যেমন +88017XXXXXXXX)</label><input type="text" inputMode="tel" value={bf.phone} onChange={e => sf("phone", e.target.value)} />
@@ -107,7 +107,7 @@ export default function Admin() {
         <div className="it"><span className="n"><b>{bc.bot ? "@" + bc.bot : "Token কাজ করছে না"}</b></span><small className={bc.hook ? "" : "err"}>{bc.hook ? "চালু" : "বন্ধ"}</small></div>
         <div className="it"><span className="n">মালিক</span><small>{bc.owner ? "ঠিক করা আছে" : "এখনও কেউ নেই"}</small>{bc.owner && <button className="gh" onClick={() => confirm("মালিক সরাবে?") && bcAct({ action: "resetOwner" }, "সরানো হয়েছে")}>রিসেট</button>}</div>
         <div className="it"><span className="n">সেভ করা</span><small>{bc.posts}টি পোস্ট · {bc.targets}টি চ্যাট</small></div>
-        {!bc.owner && <div className="cd" style={{ background: "#000", marginTop: 12 }}><label>বটকে Telegram-এ এটা পাঠাও</label><b style={{ fontSize: 18 }}>/claim {bc.claim}</b></div>}
+        {!bc.owner && <p className="msg">বটে গিয়ে /start চাপলেই তুমি মালিক হবে।</p>}
         <div className="row" style={{ marginTop: 12 }}><button className="gh" onClick={() => bcAct({ action: "sync" }, "Webhook ঠিক করা হয়েছে")}>Webhook ঠিক করো</button></div></>}
       </div>
     </> : null}
